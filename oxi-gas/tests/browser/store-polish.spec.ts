@@ -18,7 +18,11 @@ test('portada da acceso al catálogo y máquinas enlazan a sus fichas',async({pa
   await page.goto('./');
   await expect(page.locator('#inicio').getByRole('link',{name:'Ver productos',exact:true})).toHaveAttribute('href','/OxigasWeb/productos');
   await expect(page.locator('#maquinas').getByRole('link').filter({hasText:'Ver producto'})).toHaveAttribute('href','/OxigasWeb/producto/06013960H1');
-  expect(await page.locator('#productos').evaluate(e=>!!(e.compareDocumentPosition(document.querySelector('#catalogo')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  const gasLink = page.locator('#inicio').getByRole('link', { name: 'Gases y garrafas', exact: true });
+  await expect(gasLink).toHaveAttribute('href', '#gases');
+  await gasLink.click();
+  await expect(page).toHaveURL(/#gases$/);
+  await expect(page.locator('#gases').getByRole('heading', { name: 'Gases y garrafas', exact: true })).toBeInViewport();
 });
 
 test('marcas se unifican y un código interno no se ofrece como filtro',async({page})=>{

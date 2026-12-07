@@ -150,7 +150,11 @@ function CartItemRow({
   onEdit: () => void;
   onQuantity: (value: string) => void;
 }) {
-  const fieldSummary = quoteFieldLines(product, cartItem.fields).join(' · ');
+  const quantity = cartItem.fields?.cantidad?.trim();
+  const fieldSummary = [
+    ...(quantity ? [`Cantidad: ${quantity}`] : []),
+    ...quoteFieldLines(product, cartItem.fields),
+  ].join(' · ');
   const needsMeasurements = hasIncompleteQuoteMeasurements(product, cartItem.fields);
 
   return (
