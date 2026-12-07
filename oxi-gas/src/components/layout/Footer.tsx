@@ -12,7 +12,7 @@ const quickLinks = [
   { label: 'Contacto', href: '/#contacto' },
 ];
 
-export function Footer() {
+export function Footer({ shopHref = '/productos' }: { shopHref?: string }) {
   return (
     <footer className="bg-[hsl(var(--surface-0))] text-[hsl(var(--text-main))] pt-20 pb-10 border-t border-[hsl(var(--surface-3))]/50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -46,7 +46,7 @@ export function Footer() {
               {quickLinks.map((link) => (
                 <li key={link.href}>
                   <Link
-                    href={link.href}
+                    href={link.href === '/productos' ? shopHref : link.href}
                     className="text-[hsl(var(--text-soft))] hover:text-primary transition-colors"
                   >
                     {link.label}

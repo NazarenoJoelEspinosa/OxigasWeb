@@ -68,7 +68,7 @@ export default function Producto() {
     const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
     if (robots && status === 'missing') robots.content = 'noindex, follow';
   }, [product, status]);
-  return <main className="min-h-screen bg-background"><Header /><div className="max-w-6xl mx-auto px-4 pt-28 pb-16">
+  return <main className="min-h-screen bg-background"><Header shopHref={returnToShop} /><div className="max-w-6xl mx-auto px-4 pt-28 pb-16">
     <Link href={returnToShop} onClick={event => {
       if (!fromShop) return;
       event.preventDefault();
@@ -120,5 +120,5 @@ export default function Producto() {
         </form>
       </div>
     </div>}
-  </div><Footer /><WhatsAppButton /></main>;
+  </div><Footer shopHref={returnToShop} /><WhatsAppButton /></main>;
 }

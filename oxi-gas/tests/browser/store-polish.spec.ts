@@ -78,6 +78,21 @@ test('volver de la ficha conserva búsqueda, dos marcas, categoría, orden y pá
   await expect(page.getByRole('combobox', {name: 'Ordenar productos'})).toHaveValue('name-asc');
   await expect(page.getByRole('button', {name: 'Página 2', exact: true})).toHaveAttribute('aria-current', 'page');
   await expect(row).toBeVisible();
+  const originalUrl = await page.url();
+  const headerShop = () => page.locator('header').getByRole('link', { name: 'Tienda', exact: true }).filter({ visible: true });
+  await row.click();
+  await headerShop().click();
+  await expect(page).toHaveURL(originalUrl);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await row.click();
+  await headerShop().click();
+  await expect(page).toHaveURL(originalUrl);
+
+  await row.click();
+  await page.locator('footer').getByRole('link', { name: 'Tienda', exact: true }).click();
+  await expect(page).toHaveURL(originalUrl);
+  await expect(row).toBeVisible();
 });
 
 test('la foto mejorada de INGCO carga en la tarjeta y la ficha del código con barra', async ({page}) => {
