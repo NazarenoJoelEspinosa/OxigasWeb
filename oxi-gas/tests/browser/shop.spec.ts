@@ -4,16 +4,18 @@ test('nombres de productos se presentan por palabra en tienda, detalle y cotizac
   const original='TIJERA CORTA TUBO PVC 42 mm';
   const display='Tijera Corta Tubo PVC 42 mm';
   await page.route('**/rest/v1/products?**',route => {
-    const offset=Number(new URL(route.request().url()).searchParams.get('offset') || 0);
-    return route.fulfill({json:[{id:'title',code:'BR6798',name:original,brand:'BREMEN',visible:true}].slice(offset)});
+    const params = new URL(route.request().url()).searchParams;
+    const product = {id:'title',code:'BR6798',name:original,brand:'BREMEN',visible:true};
+    return route.fulfill({json: params.get('code')?.startsWith('eq.') ? product : [product].slice(Number(params.get('offset') || 0))});
   });
   await page.goto('./productos?q=TIJERA');
-  await expect(page.getByRole('button',{name:`Detalles de ${display}`,exact:true}).getByText(display,{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:`Ver ${display}`,exact:true}).click();
-  await expect(page.getByRole('dialog').getByRole('heading',{name:display,exact:true})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Consultar por WhatsApp',exact:true})).toHaveAttribute('href',new RegExp(encodeURIComponent(display)));
-  await page.screenshot({path:'test-results/producto-nombre-formateado.png',fullPage:false});
-  await page.keyboard.press('Escape');
+  const product = page.getByRole('link', { name: `Ver ${display}`, exact: true });
+  await expect(product.getByRole('heading', { name: display })).toBeVisible();
+  await product.click();
+  await expect(page.getByRole('heading', { name: display, exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Consultar este producto por WhatsApp' })).toHaveAttribute('href', new RegExp(encodeURIComponent(display)));
+  await page.getByRole('link', { name: /Volver a la tienda/ }).click();
+  await expect(page.getByRole('searchbox')).toHaveValue('TIJERA');
   await page.getByRole('button',{name:'+ Agregar a cotización',exact:true}).click();
   await page.getByRole('button',{name:'Ver mi cotización · 1 producto',exact:true}).click();
   await expect(page.getByRole('dialog').getByText(display,{exact:true})).toBeVisible();
@@ -22,16 +24,18 @@ test('nombres de productos se presentan por palabra en tienda, detalle y cotizac
 
 test('marcas históricas con distinta capitalización se ven iguales y comparten filtro', async ({page}) => {
   await page.route('**/rest/v1/products?**',route => {
-    const offset=Number(new URL(route.request().url()).searchParams.get('offset') || 0);
-    return route.fulfill({json:['LUSQTOFF','lusqtoff','LuSqToFf'].map((brand,i) => ({id:String(i),code:`L${i}`,name:`Herramienta ${i}`,brand,visible:true})).slice(offset)});
+    const params = new URL(route.request().url()).searchParams;
+    const products = ['LUSQTOFF','lusqtoff','LuSqToFf'].map((brand,i) => ({id:String(i),code:`L${i}`,name:`Herramienta ${i}`,brand,visible:true}));
+    return route.fulfill({json: params.get('code')?.startsWith('eq.') ? products.find(product => `eq.${product.code}` === params.get('code')) ?? null : products.slice(Number(params.get('offset') || 0))});
   });
   await page.goto('./productos?marca=LUSQTOFF');
-  for (let i=0;i<3;i++) await expect(page.getByRole('button',{name:`Detalles de Herramienta ${i}`,exact:true}).getByText('Lusqtoff',{exact:true})).toBeVisible();
+  for (let i=0;i<3;i++) await expect(page.getByRole('link',{name:`Ver Herramienta ${i}`,exact:true}).getByText('Lusqtoff',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Quitar marca Lusqtoff',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Ver Herramienta 0',exact:true}).click();
-  await expect(page.getByRole('dialog').getByText('Lusqtoff',{exact:true})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Consultar por WhatsApp',exact:true})).toHaveAttribute('href',/Marca%3A%20Lusqtoff/);
-  await page.keyboard.press('Escape');
+  await page.getByRole('link',{name:'Ver Herramienta 0',exact:true}).click();
+  await expect(page.getByRole('heading', {name: 'Herramienta 0', exact: true})).toBeVisible();
+  await expect(page.getByText('Lusqtoff',{exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Consultar este producto por WhatsApp',exact:true})).toHaveAttribute('href',/Marca%3A%20Lusqtoff/);
+  await page.getByRole('link', { name: /Volver a la tienda/ }).click();
   await page.getByRole('button',{name:/^Filtros/}).click();
   await expect(page.getByRole('checkbox',{name:'Lusqtoff 3',exact:true})).toBeChecked();
   await expect(page.getByRole('checkbox')).toHaveCount(1);
@@ -49,16 +53,16 @@ test('cantidad permite borrar el 1 y escribir 3 en tarjeta y detalle', async ({ 
   await expect(page.getByText('Cantidad: 3', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Enviar cotización por WhatsApp' })).toHaveAttribute('href', /Cantidad%3A%203/);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Ver Taladro Bosch', exact: true }).click();
-  const modalQuantity = page.getByRole('dialog').getByRole('spinbutton', { name: 'Cantidad', exact: true });
-  await modalQuantity.fill('');
-  await expect(modalQuantity).toHaveValue('');
-  await modalQuantity.pressSequentially('3');
-  await expect(page.getByRole('link', { name: 'Consultar por WhatsApp', exact: true })).toHaveAttribute('href', /Cantidad%3A%203/);
+  await page.getByRole('link', { name: 'Ver Taladro Bosch', exact: true }).click();
+  const detailQuantity = page.getByRole('spinbutton', { name: 'Cantidad del producto', exact: true });
+  await detailQuantity.fill('');
+  await expect(detailQuantity).toHaveValue('');
+  await detailQuantity.pressSequentially('3');
+  await expect(page.getByRole('link', { name: 'Consultar este producto por WhatsApp', exact: true })).toHaveAttribute('href', /Cantidad%3A%203/);
   for (const invalid of ['', '0', '-2', '2.5']) {
-    await modalQuantity.fill(invalid);
-    await modalQuantity.press('Tab');
-    await expect(modalQuantity).toHaveValue(invalid === '2.5' ? '2' : '1');
+    await detailQuantity.fill(invalid);
+    await detailQuantity.press('Tab');
+    await expect(detailQuantity).toHaveValue(invalid === '2.5' ? '2' : '1');
   }
 });
 
@@ -72,7 +76,9 @@ test.beforeEach(async ({ page }) => {
       { id: '2', code: 'B', name: 'Martillo Bremen', brand: 'Bremen', category: 'Herramientas manuales', visible: true },
     ];
     const offset = Number(url.searchParams.get('offset') || 0);
-    await route.fulfill({ json: table === 'products' ? products.slice(offset) : [] });
+    const code = url.searchParams.get('code');
+    const json = table !== 'products' ? [] : code?.startsWith('eq.') ? products.find(p => p.code === code.slice(3)) ?? null : products.slice(offset);
+    await route.fulfill({ json });
   });
   // No cargar servicios externos durante pruebas de interfaz.
   await page.route(/https:\/\/(maps\.google\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//, route => route.abort());
@@ -145,15 +151,18 @@ test('formulario asocia errores y enfoca el primer campo inválido', async ({ pa
   await expect(page.locator('#nombre-error')).toBeVisible();
 });
 
-test('detalle accesible abre con teclado, cierra con Escape y recupera el foco', async ({ page }) => {
-  await page.goto('./productos');
-  const product = page.getByRole('button', { name: 'Ver Taladro Bosch', exact: true });
-  await product.focus(); await product.press('Enter');
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Taladro Bosch' })).toBeVisible();
-  await page.keyboard.press('Escape');
+test('la tarjeta abre una sola ficha con teclado y permite volver a los resultados', async ({ page }) => {
+  await page.goto('./productos?marca=Bosch&q=Taladro');
+  const product = page.getByRole('link', { name: 'Ver Taladro Bosch', exact: true });
+  await expect(product).toHaveCount(1);
+  await product.focus();
+  await product.press('Enter');
+  await expect(page).toHaveURL(/producto\/A$/);
+  await expect(page.getByRole('heading', { name: 'Taladro Bosch' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(product).toBeFocused();
+  await page.goBack();
+  await expect(product).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveValue('Taladro');
 });
 
 test('panel sin sesión redirige antes de consultar productos', async ({ page }) => {
@@ -203,7 +212,7 @@ test('el filtro de marca acepta mayúsculas y se puede desmarcar', async ({ page
 test('compartir copia un enlace limpio y un producto inexistente muestra aviso', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }));
-  await page.goto('./productos?q=Bosch&producto=A');
+  await page.goto('./producto/A');
   await page.getByRole('button', { name: 'Compartir producto' }).click();
   await expect(page.getByText('Enlace copiado. Ya podés enviarlo.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('http://127.0.0.1:4173/OxigasWeb/producto/A');

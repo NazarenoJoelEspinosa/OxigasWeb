@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient';
 import { isMissingTable, productSchema, offerSchema } from './models';
 import { readAllPages } from './pagination';
+import { storefrontImages } from './shop-product-images';
 import type { ProductRow } from './database.types';
 export async function loadProducts(signal?: AbortSignal, publicOnly = true) {
   const rows = await readAllPages<ProductRow>((from, to) => {
@@ -8,13 +9,17 @@ export async function loadProducts(signal?: AbortSignal, publicOnly = true) {
     if (publicOnly) q = q.eq('visible', true);
     return signal ? q.abortSignal(signal) : q;
   });
-  return rows.map(row => productSchema.parse(row));
+  return rows.map(row => {
+    const product = productSchema.parse(row);
+    return publicOnly ? { ...product, images: storefrontImages(product, import.meta.env.BASE_URL) } : product;
+  });
 }
 export async function loadProductByCode(code: string, signal: AbortSignal) {
   const { data, error } = await supabase.from('products').select('*, product_category_links(category_id,is_primary)').eq('visible', true).eq('code', code).abortSignal(signal).maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const product = productSchema.parse(data);
+  const parsed = productSchema.parse(data);
+  const product = { ...parsed, images: storefrontImages(parsed, import.meta.env.BASE_URL) };
   const { data: offers, error: offerError } = await supabase.from('offers').select('*').eq('visible', true).eq('product_code', code).order('sort_order').order('id').limit(1).abortSignal(signal);
   if (offerError && !isMissingTable(offerError)) throw offerError;
   const offer = offers?.[0] ? offerSchema.parse(offers[0]) : undefined;

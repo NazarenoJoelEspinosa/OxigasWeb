@@ -30,7 +30,7 @@ test('cotización permite borrar cantidad, corregirla y conservar campos al reca
 test('ficha individual enlazada conserva nombre técnico y permite cotizar', async ({ page }) => {
   await setup(page);
   await page.goto('./productos');
-  await page.getByRole('link', { name: 'Ver ficha del producto', exact: true }).click();
+  await page.getByRole('link', { name: 'Ver Tubo PVC 42 mm', exact: true }).click();
   await expect(page).toHaveURL(/\/producto\/A$/);
   await expect(page.getByRole('heading', { name: 'Tubo PVC 42 mm', exact: true })).toBeVisible();
   await expect(page).toHaveTitle('Tubo PVC 42 mm | OXI-GAS');

@@ -44,3 +44,57 @@ for(const width of [320,390]) test(`celular ${width}: tarjetas legibles y cotiza
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:`test-results/tienda-mejorada-${width}.png`,fullPage:false});
 });
+
+test('volver de la ficha conserva búsqueda, dos marcas, categoría, orden y página', async ({page}) => {
+  const results = Array.from({length: 14}, (_, index) => {
+    const number = String(index + 1).padStart(2, '0');
+    return { id: number, code: `T/${number}`, name: `Tubo ${number}`,
+      brand: index % 2 ? 'Ingco' : 'Bosch', category: 'Insumos', visible: true };
+  });
+  await page.route('https://fixture.supabase.co/**', route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.endsWith('/products')) return route.fulfill({json: []});
+    const code = url.searchParams.get('code');
+    return route.fulfill({json: code?.startsWith('eq.') ? results.find(product => product.code === code.slice(3)) ?? null : results.slice(Number(url.searchParams.get('offset') || 0))});
+  });
+  await page.goto('./productos?marca=Bosch&categoria=Insumos');
+  await page.getByRole('searchbox').fill('Tub');
+  await page.getByRole('button', {name: /^Filtros/}).click();
+  await page.getByRole('checkbox', {name: /Ingco/}).check();
+  await page.getByRole('button', {name: 'Ver 14 productos'}).click();
+  await page.getByRole('combobox', {name: 'Ordenar productos'}).selectOption('name-asc');
+  await page.getByRole('button', {name: 'Página 2', exact: true}).click();
+  const row = page.getByRole('link', {name: 'Ver Tubo 13', exact: true});
+  await expect(row).toHaveCount(1);
+  await row.getByRole('heading').click();
+  await expect(page).toHaveURL(/producto\/T%2F13$/);
+  await expect(page.getByRole('heading', {name: 'Tubo 13', exact: true})).toBeVisible();
+  await page.reload();
+  await page.getByRole('link', {name: /Volver a la tienda/}).click();
+  await expect(page.getByRole('searchbox')).toHaveValue('Tub');
+  await expect(page.getByRole('button', {name: 'Quitar marca Bosch'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Quitar marca Ingco'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Quitar filtro de categoría'})).toHaveText('Insumos');
+  await expect(page.getByRole('combobox', {name: 'Ordenar productos'})).toHaveValue('name-asc');
+  await expect(page.getByRole('button', {name: 'Página 2', exact: true})).toHaveAttribute('aria-current', 'page');
+  await expect(row).toBeVisible();
+});
+
+test('la foto mejorada de INGCO carga en la tarjeta y la ficha del código con barra', async ({page}) => {
+  const product = {
+    id: 'ingco-8', code: '9295/HKSDS0828', name: 'Juego Ingco 8 piezas', brand: 'Ingco', visible: true,
+    images: ['https://example.com/product-images/1780926171179-6eslywbuukt.png'],
+  };
+  await page.route('https://fixture.supabase.co/**', route => {
+    const url = new URL(route.request().url());
+    const code = url.searchParams.get('code');
+    return route.fulfill({json: !url.pathname.endsWith('/products') ? [] : code?.startsWith('eq.') ? product : [product].slice(Number(url.searchParams.get('offset') || 0))});
+  });
+  await page.goto('./productos?marca=Ingco');
+  const card = page.getByRole('link', { name: 'Ver Juego Ingco 8 Piezas', exact: true });
+  await expect(card.getByRole('img')).toHaveAttribute('src', '/OxigasWeb/images/ingco/hksds0828.webp');
+  await card.getByRole('img').click();
+  await expect(page).toHaveURL(/producto\/9295%2FHKSDS0828$/);
+  const image = page.getByRole('img', {name: 'Juego Ingco 8 Piezas — foto 1'});
+  await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBe(1200);
+});

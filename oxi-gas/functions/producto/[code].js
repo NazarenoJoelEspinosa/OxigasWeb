@@ -1,8 +1,10 @@
 import { publicProducts, escapeHtml as esc, SITE } from '../_lib/catalog.js';
+import { productCodeFromPath } from '../../src/lib/shop-links.ts';
+import { storefrontImages, storefrontPreviewImage } from '../../src/lib/shop-product-images.ts';
 import { formatProductName } from '../../src/lib/format.ts';
 
 export async function onRequestGet(context) {
-  const code = String(context.params.code ?? '');
+  const code = productCodeFromPath(new URL(context.request.url).pathname);
   try {
     const rows = await publicProducts(context, { code: `eq.${code}`, limit: 1 });
     const product = rows[0];
@@ -13,7 +15,7 @@ export async function onRequestGet(context) {
     const title = `${name} | OXI-GAS`;
     const description = product ? String(product.description || `Consultá ${name} en OXI-GAS, Ciudadela.`).slice(0, 250) : 'Este producto no está disponible en el catálogo.';
     const canonical = `${SITE}/producto/${encodeURIComponent(code)}`;
-    const image = product?.images?.find(value => typeof value === 'string' && /^https?:\/\//i.test(value)) || `${SITE}/og-image.jpg`;
+    const image = storefrontPreviewImage(product ? storefrontImages(product, '/') : [], SITE);
     html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`)
       .replace(/<meta name="description"[^>]*>/, `<meta name="description" content="${esc(description)}" />`)
       .replace(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${esc(canonical)}" />`);

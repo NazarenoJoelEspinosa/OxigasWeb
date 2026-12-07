@@ -1,13 +1,13 @@
 import { useState, useRef } from 'react';
-import { MessageCircle, Share2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { MessageCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'wouter';
 import { quoteFieldLines, requiresQuoteMeasurements } from '@/lib/product-quote';
-import { productUrl } from '@/lib/shop-links';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { whatsappUrl } from '@/config/constants';
 import type { Product } from '@/lib/models';
 import { normalizeQuantity, formatProductName } from '@/lib/format';
 import { ProductOffer } from './ProductOffer';
+import { ShareProduct } from './ShareProduct';
 
 export function ProductModal({
   product,
@@ -19,24 +19,7 @@ export function ProductModal({
   const previousFocus = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null);
   const hasImage = product.images && product.images.length > 0;
   const [imageIndex, setImageIndex] = useState(0);
-  const [shareMessage, setShareMessage] = useState('');
-  const [showShareLink, setShowShareLink] = useState(false);
   const images = product.images;
-  const share = async () => {
-    const url = productUrl(product.code);
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: formatProductName(product.name), url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      setShareMessage('Enlace copiado. Ya podés enviarlo.');
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      setShowShareLink(true);
-      setShareMessage('Seleccioná y copiá este enlace para compartirlo.');
-    }
-  };
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({ cantidad: '1' });
   const needsMeasurements = requiresQuoteMeasurements(product);
   const hasCustomFields = product.custom_fields && product.custom_fields.length > 0;
@@ -73,9 +56,7 @@ export function ProductModal({
           <DialogTitle className="text-xl font-bold text-[hsl(var(--text-main))] mb-1">{formatProductName(product.name)}</DialogTitle>
           {product.brand && <p className="text-sm text-[hsl(var(--text-soft))] mb-1">{product.brand}</p>}
           <p className="text-xs font-mono text-[hsl(var(--text-soft))]/60 mb-4">Código: {product.code}</p>
-          <button type="button" onClick={() => void share()} className="inline-flex items-center gap-2 text-sm text-primary font-semibold mb-3"><Share2 size={16} />Compartir producto</button>
-          <p role="status" className="text-xs text-[hsl(var(--text-soft))] mb-2">{shareMessage}</p>
-          {showShareLink && <input aria-label="Enlace del producto" readOnly value={productUrl(product.code)} onFocus={event => event.currentTarget.select()} className="w-full border rounded p-2 text-sm mb-4" />}
+          <ShareProduct code={product.code} name={formatProductName(product.name)} />
 
           {product.description && (
             <p className="text-sm text-[hsl(var(--text-soft))] leading-relaxed mb-6 border-l-2 border-primary/30 pl-3">
