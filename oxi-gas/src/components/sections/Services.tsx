@@ -1,5 +1,4 @@
 import { motion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
 import { Link } from 'wouter';
 import { useCategoryGroups } from '@/hooks/useCategoryGroups';
 
@@ -20,15 +19,9 @@ export function Services() {
           transition={{ duration: 0.6 }}
           className="text-center mb-8"
         >
-          <p className="text-sm font-bold uppercase tracking-[0.25em] text-primary mb-3">
-            CATEGORÍAS
-          </p>
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-[hsl(var(--text-main))] mb-3">
-            Categorías de Productos
+          <h2 className="text-2xl sm:text-4xl font-extrabold text-[hsl(var(--text-main))]">
+            Explorá por categoría
           </h2>
-          <p className="text-xl text-[hsl(var(--text-soft))] max-w-2xl mx-auto">
-            Todo lo que necesitás para tu trabajo industrial
-          </p>
         </motion.div>
 
         {/* Skeleton mientras carga desde Supabase */}
@@ -87,10 +80,10 @@ export function Services() {
 
                   <Link
                     href={`/productos?categoria=${encodeURIComponent(group.label)}`}
-                    className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-primary/10 hover:bg-primary hover:text-white text-primary font-semibold text-sm transition-all duration-300 group mt-auto"
+                    aria-label={`Ver productos de ${group.label}`}
+                    className="inline-flex items-center justify-center w-full min-h-11 py-2 rounded-xl bg-primary/10 hover:bg-primary hover:text-white text-primary font-semibold text-sm transition-colors mt-auto"
                   >
                     Ver productos
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </Link>
                 </motion.div>
               );

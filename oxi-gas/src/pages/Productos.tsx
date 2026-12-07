@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useSearch } from 'wouter';
+import { Link, useLocation } from 'wouter';
+import { useSearch } from 'wouter/use-browser-location';
 import { ProductCard } from '@/components/features/ProductCard';
 import { ProductModal } from '@/components/features/ProductModal';
 import { CategoryNavigation } from '@/components/features/CategoryNavigation';
@@ -47,9 +48,10 @@ export default function Productos() {
   const [, setLocation] = useLocation();
   const search = useSearch();
   const urlParams = new URLSearchParams(search);
-  const urlQuery = urlParams.get('q') ?? '';
-  const urlCategory = urlParams.get('categoria') ?? ALL;
-  const urlBrand = urlParams.get('marca') ?? '';
+  const query = urlParams.get('q') ?? '';
+  const category = urlParams.get('categoria') || ALL;
+  const sortBy = urlParams.get('orden') === 'name-asc' ? 'name-asc' : 'category-asc';
+  const selectedBrands = useMemo(() => new Set(new URLSearchParams(search).getAll('marca').filter(Boolean)), [search]);
   const productCode = urlParams.get('producto');
   const { groups: CATEGORY_GROUPS } = useCategoryGroups();
 
@@ -57,26 +59,34 @@ export default function Productos() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [request, setRequest] = useState(0);
-  const [query, setQuery] = useState(() => new URLSearchParams(search).get('q') ?? '');
-  const [selectedBrands, setSelectedBrands] = useState<Set<string>>(new Set());
-  const [category, setCategory] = useState<string>(() => new URLSearchParams(search).get('categoria') ?? ALL);
-  const [sortBy, setSortBy] = useState<SortOption>('category-asc');
-  const [drawerOpen, setDrawerOpen] = useState(() => new URLSearchParams(search).get('filtros') === 'marcas');
+  const [drawerOpen, setDrawerOpen] = useState(() => urlParams.get('filtros') === 'marcas');
   const filtersButton = useRef<HTMLButtonElement>(null);
-
-  // Sincronizar con parámetros de URL cuando el usuario navega desde el header
-  useEffect(() => {
-    setQuery(urlQuery);
-    setCategory(urlCategory);
-    setSelectedBrands(new Set(urlBrand ? [urlBrand] : []));
-  }, [urlQuery, urlCategory, urlBrand]);
   const selected = products.find(product => product.code === productCode) ?? null;
-  const selectProduct = (product: Product | null) => {
+
+  const shopUrl = (params: URLSearchParams) => params.size ? `/productos?${params}` : '/productos';
+  const updateShop = (update: (params: URLSearchParams) => void) => {
     const params = new URLSearchParams(search);
-    if (product) params.set('producto', product.code);
-    else params.delete('producto');
-    setLocation('/productos' + (params.size ? '?' + params.toString() : ''), { replace: !product });
+    params.delete('pagina');
+    params.delete('filtros');
+    update(params);
+    setLocation(shopUrl(params), { replace: true });
   };
+  const updateFilter = (key: string, value: string) => updateShop(params => {
+    if (value) params.set(key, value);
+    else params.delete(key);
+  });
+  const setQuery = (value: string) => updateFilter('q', value);
+  const setCategory = (value: string) => updateFilter('categoria', value === ALL ? '' : value);
+  const setSortBy = (value: SortOption) => updateFilter('orden', value === 'name-asc' ? value : '');
+  const closeLegacyProduct = () => {
+    const params = new URLSearchParams(search);
+    params.delete('producto');
+    setLocation(shopUrl(params), { replace: true });
+  };
+  const returnParams = new URLSearchParams(search);
+  returnParams.delete('producto');
+  returnParams.delete('filtros');
+  const returnToShop = shopUrl(returnParams);
   /** Devuelve el índice del grupo al que pertenece una categoría (por label o por slug). -1 si no matchea. */
   const findGroup = (cat: string): number => {
     const n = normalize(cat);
@@ -154,39 +164,31 @@ export default function Productos() {
   }, [filtered, sortBy]);
 
   // ─── Paginación ────────────────────────────────────────────────────────────
-  const [currentPage, setCurrentPage] = useState(1);
-
-  // Resetear a página 1 cuando cambian los filtros o el orden
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [query, selectedBrands, category, sortBy]);
-
   const totalPages = Math.ceil(sorted.length / PRODUCTS_PER_PAGE);
+  const requestedPage = Number(urlParams.get('pagina'));
+  const currentPage = Number.isSafeInteger(requestedPage) && requestedPage > 1
+    ? Math.min(requestedPage, Math.max(1, totalPages))
+    : 1;
   const paginatedProducts = sorted.slice(
     (currentPage - 1) * PRODUCTS_PER_PAGE,
     currentPage * PRODUCTS_PER_PAGE,
   );
 
   const goToPage = (page: number) => {
-    setCurrentPage(page);
+    updateFilter('pagina', page > 1 ? String(page) : '');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const resetFilters = () => {
-    setQuery('');
-    setSelectedBrands(new Set());
-    setCategory(ALL);
-    setSortBy('category-asc');
-  };
+  const resetFilters = () => updateShop(params => {
+    for (const filter of ['q', 'marca', 'categoria', 'orden']) params.delete(filter);
+  });
 
-  const toggleBrand = (b: string) => {
-    setSelectedBrands((prev) => {
-      const next = new Set(prev);
-      const existing = [...next].find(item => brandKey(item) === brandKey(b));
-      if (existing !== undefined) next.delete(existing); else next.add(b);
-      return next;
-    });
-  };
+  const toggleBrand = (brand: string) => updateShop(params => {
+    const existing = [...selectedBrands].filter(item => brandKey(item) !== brandKey(brand));
+    if (existing.length === selectedBrands.size) existing.push(brand);
+    params.delete('marca');
+    existing.forEach(item => params.append('marca', item));
+  });
 
   return (
     <main className="min-h-screen bg-background pt-20 sm:pt-28">
@@ -242,7 +244,7 @@ export default function Productos() {
               </div>
               <fieldset>
                 <legend className="font-semibold text-sm mb-2">Marcas</legend>
-                {selectedBrands.size > 0 && <button type="button" onClick={() => setSelectedBrands(new Set())} className="text-primary text-xs mb-2">Limpiar marcas</button>}
+                {selectedBrands.size > 0 && <button type="button" onClick={() => updateFilter('marca', '')} className="text-primary text-xs mb-2">Limpiar marcas</button>}
                 {allBrands.map(brand => {
                   const checked = includesBrand(selectedBrands, brand);
                   const count = products.filter(p => brandKey(p.brand ?? '') === brandKey(brand) && matchesCategory(p)).length;
@@ -267,7 +269,7 @@ export default function Productos() {
           : filtered.length === 0 ? <div className="py-24 text-center"><h2 className="text-xl font-bold">Sin resultados</h2><p className="mt-2 text-[hsl(var(--text-soft))]">Probá con otros filtros o consultanos directamente.</p><button type="button" onClick={resetFilters} className="mt-4 bg-primary text-white px-5 py-3 rounded-xl">Ver todos</button></div>
           : <>
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 items-stretch">
-              {paginatedProducts.map((product, index) => <ProductCard key={product.id} product={product} index={index} onOpen={() => selectProduct(product)} cart={cart} />)}
+              {paginatedProducts.map((product, index) => <ProductCard key={product.id} product={product} index={index} returnToShop={returnToShop} cart={cart} />)}
             </div>
             {totalPages > 1 && <nav aria-label="Páginas de productos" className="flex flex-wrap items-center justify-center gap-2 mt-10">
               <button type="button" aria-label="Página anterior" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} className="h-10 px-3 rounded-xl border border-border disabled:opacity-30">←</button>
@@ -280,9 +282,9 @@ export default function Productos() {
           </>}
       </div>
       <Footer />
-      {!loading && !loadError && productCode && !selected && <div role="status" className="fixed bottom-24 left-4 right-4 z-40 bg-background border rounded-xl p-4 shadow-lg text-center">El producto de este enlace ya no está disponible. <button onClick={() => selectProduct(null)} className="text-primary underline">Seguir en la tienda</button></div>}
+      {!loading && !loadError && productCode && !selected && <div role="status" className="fixed bottom-24 left-4 right-4 z-40 bg-background border rounded-xl p-4 shadow-lg text-center">El producto de este enlace ya no está disponible. <button onClick={closeLegacyProduct} className="text-primary underline">Seguir en la tienda</button></div>}
       <WhatsAppButton />
-      {selected && <ProductModal key={selected.code} product={selected} onClose={() => selectProduct(null)} />}
+      {selected && <ProductModal key={selected.code} product={selected} onClose={closeLegacyProduct} />}
     </main>
   );
 }

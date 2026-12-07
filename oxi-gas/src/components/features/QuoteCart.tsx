@@ -1,3 +1,5 @@
+import { Link } from 'wouter';
+import { hasIncompleteQuoteMeasurements, quoteFieldLines } from '@/lib/product-quote';
 import { formatProductName, normalizeQuantity } from '@/lib/format';
 import { useEffect, useMemo, useState } from 'react';
 import { MessageCircle, ShoppingCart, Trash2, X } from 'lucide-react';
@@ -25,17 +27,11 @@ type QuoteCartProps = {
 
 function buildWhatsAppHref(enrichedItems: readonly EnrichedItem[]): string {
   const lines = enrichedItems.map(({ product, cartItem }) => {
-    let line = `• [${product.code}] ${formatProductName(product.name)}`;
-    const extras: string[] = [];
-    const cantidad = cartItem.fields?.['cantidad']?.trim();
-    extras.push(`Cantidad: ${normalizeQuantity(cantidad)}`);
-    if (cartItem.fields && product.custom_fields) {
-      product.custom_fields
-        .filter((f) => cartItem.fields![f.key]?.trim())
-        .forEach((f) => extras.push(`${f.label}: ${cartItem.fields![f.key].trim()}`));
-    }
-    if (extras.length > 0) line += ` (${extras.join(', ')})`;
-    return line;
+    const extras = [
+      `Cantidad: ${normalizeQuantity(cartItem.fields?.cantidad)}`,
+      ...quoteFieldLines(product, cartItem.fields),
+    ];
+    return `• [${product.code}] ${formatProductName(product.name)} (${extras.join(', ')})`;
   });
   const message = `Hola, quiero consultar los siguientes productos:\n\n${lines.join('\n')}`;
   return `${WHATSAPP_URL}?text=${encodeURIComponent(message)}`;
@@ -75,6 +71,7 @@ export function QuoteCart({ cart, open, onOpenChange }: QuoteCartProps) {
       .filter((item): item is EnrichedItem => item !== null);
   }, [cart.items, allProducts]);
 
+  const missingMeasurements = enrichedItems.some(({ product, cartItem }) => hasIncompleteQuoteMeasurements(product, cartItem.fields));
   const unavailable = cart.items.filter(item => !allProducts.some(p => p.code === item.code));
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -103,6 +100,7 @@ export function QuoteCart({ cart, open, onOpenChange }: QuoteCartProps) {
                   product={product}
                   cartItem={cartItem}
                   onQuantity={value => cart.updateFields(product.code, { cantidad: value })}
+                  onEdit={() => onOpenChange(false)}
                   onRemove={() => cart.remove(product.code)}
                 />
               ))}
@@ -113,7 +111,9 @@ export function QuoteCart({ cart, open, onOpenChange }: QuoteCartProps) {
 
         {!loading && !error && enrichedItems.length > 0 && (
           <SheetFooter className="flex-col gap-3 sm:flex-col sm:space-x-0 border-t border-[hsl(var(--surface-3))] pt-4">
-            <a
+            {missingMeasurements ? (
+              <p role="status" className="text-sm">Completá las medidas pendientes para enviar tu cotización.</p>
+            ) : <a
               href={buildWhatsAppHref(enrichedItems)}
               target="_blank"
               rel="noopener noreferrer"
@@ -121,7 +121,7 @@ export function QuoteCart({ cart, open, onOpenChange }: QuoteCartProps) {
             >
               <MessageCircle className="w-5 h-5" />
               Enviar cotización por WhatsApp
-            </a>
+            </a>}
             <button
               type="button"
               onClick={() => cart.clear()}
@@ -142,24 +142,20 @@ function CartItemRow({
   cartItem,
   onRemove,
   onQuantity,
+  onEdit,
 }: {
   product: Product;
   cartItem: CartItem;
   onRemove: () => void;
+  onEdit: () => void;
   onQuantity: (value: string) => void;
 }) {
-  const fieldSummary = useMemo(() => {
-    if (!cartItem.fields) return null;
-    const parts: string[] = [];
-    const cantidad = cartItem.fields['cantidad']?.trim();
-    if (cantidad) parts.push(`Cantidad: ${cantidad}`);
-    if (product.custom_fields) {
-      product.custom_fields
-        .filter((f) => cartItem.fields![f.key]?.trim())
-        .forEach((f) => parts.push(`${f.label}: ${cartItem.fields![f.key].trim()}`));
-    }
-    return parts.length > 0 ? parts.join(' · ') : null;
-  }, [product.custom_fields, cartItem.fields]);
+  const quantity = cartItem.fields?.cantidad?.trim();
+  const fieldSummary = [
+    ...(quantity ? [`Cantidad: ${quantity}`] : []),
+    ...quoteFieldLines(product, cartItem.fields),
+  ].join(' · ');
+  const needsMeasurements = hasIncompleteQuoteMeasurements(product, cartItem.fields);
 
   return (
     <li className="flex items-start gap-3 rounded-xl border border-[hsl(var(--surface-3))] bg-[hsl(var(--surface-2))] p-3">
@@ -174,6 +170,11 @@ function CartItemRow({
         <label className="mt-2 flex items-center gap-2 text-sm">Cantidad
           <input type="number" min="1" step="1" aria-label={`Cantidad de ${formatProductName(product.name)} en cotización`} value={cartItem.fields?.cantidad ?? '1'} onChange={event => onQuantity(event.target.value)} onBlur={event => onQuantity(normalizeQuantity(event.target.value))} className="w-20 rounded-lg border border-border bg-background px-2 py-1" />
         </label>
+        {needsMeasurements && (
+          <Link href={`/producto/${encodeURIComponent(product.code)}`} onClick={onEdit} className="mt-2 inline-block text-sm text-primary underline">
+            Completar medidas
+          </Link>
+        )}
         {fieldSummary && (
           <p className="mt-1.5 text-xs font-medium text-amber-600 bg-amber-500/10 rounded px-2 py-1 leading-snug">
             {fieldSummary}

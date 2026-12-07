@@ -42,14 +42,14 @@ for (const width of [390, 1440]) test(`el nombre de una subcategoría muestra su
   await nav.getByRole('button', { name: 'Insumos', exact: true }).click();
   await page.getByRole('region', { name: 'Subcategorías de Insumos' }).getByRole('button', { name: 'Discos', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Subcategorías de Insumos' })).toHaveCount(0);
-  for (const name of ['Producto 00', 'Producto 01', 'Producto 02']) await expect(page.getByRole('button', { name: `Ver ${name}`, exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ver Producto 03', exact: true })).toHaveCount(0);
+  for (const name of ['Producto 00', 'Producto 01', 'Producto 02']) await expect(page.getByRole('link', { name: `Ver ${name}`, exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver Producto 03', exact: true })).toHaveCount(0);
   await nav.getByRole('button', { name: 'Insumos', exact: true }).click();
   const panel = page.getByRole('region', { name: 'Subcategorías de Insumos' });
   await panel.getByRole('button', { name: 'Mostrar subcategorías de Discos', exact: true }).click();
   await panel.getByRole('button', { name: 'Corte', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Ver Producto 00', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ver Producto 01', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Ver Producto 00', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver Producto 01', exact: true })).toHaveCount(0);
 });
 
 for (const width of [390, 1440]) test(`flechas recorren categorías sin cambiar filtros ni mover la página a ${width}px`, async ({ page }) => {
@@ -94,15 +94,15 @@ test('tienda muestra descendientes y productos relacionados sin duplicarlos', as
   await page.goto('./productos');
   const nav = page.getByRole('navigation',{name:'Categorías de la tienda'});
   await nav.getByRole('button',{name:'Insumos',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Ver Producto 00',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Ver Producto 01',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Ver Producto 02',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Ver Producto 00',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Ver Producto 01',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Ver Producto 02',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Mostrar subcategorías de Discos',exact:true}).click();
   await page.getByRole('button',{name:'Corte',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Ver Producto 00',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Ver Producto 01',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Ver Producto 00',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Ver Producto 01',exact:true})).toHaveCount(0);
   await nav.getByRole('button',{name:'Soldadura',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Ver Producto 00',exact:true})).toHaveCount(1);
+  await expect(page.getByRole('link',{name:'Ver Producto 00',exact:true})).toHaveCount(1);
   await page.getByRole('button',{name:/^Filtros/}).click();
   await expect(page.getByRole('checkbox',{name:/Bosch/})).toHaveAccessibleName('Bosch 1');
 });
@@ -150,8 +150,8 @@ test('celular recorre un nivel por vez sin lista larga ni desborde', async ({ pa
   await panel.getByRole('button',{name:'Mostrar subcategorías de Discos',exact:true}).click();
   await panel.getByRole('button',{name:'Corte',exact:true}).click();
   await expect(panel).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Ver Producto 00',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Ver Producto 01',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Ver Producto 00',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Ver Producto 01',exact:true})).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

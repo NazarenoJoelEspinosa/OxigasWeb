@@ -34,7 +34,7 @@ function useHashNavigate() {
   };
 }
 
-export function Header() {
+export function Header({ shopHref = '/productos' }: { shopHref?: string }) {
   const cart = useCart();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -68,7 +68,7 @@ export function Header() {
           <nav aria-label="Navegación principal" className="hidden lg:flex items-center gap-6">
             {mainLinks.map((link) =>
               link.kind === 'route' ? (
-                <Link key={link.name} href={link.href}
+                <Link key={link.name} href={link.href === '/productos' ? shopHref : link.href}
                   className="text-[hsl(var(--h-text))] hover:text-primary font-medium transition-colors">
                   {link.name}
                 </Link>
@@ -99,7 +99,7 @@ export function Header() {
 
           {/* Mobile */}
           <div className="lg:hidden flex items-center gap-1">
-            <Link href="/productos" onClick={() => setMobileMenuOpen(false)}
+            <Link href={shopHref} onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg bg-primary px-2.5 py-2 text-sm font-semibold text-white hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               Tienda
             </Link>
@@ -143,7 +143,7 @@ export function Header() {
               <div className="px-4 py-6 flex flex-col space-y-2">
                 {mainLinks.map((link) =>
                   link.kind === 'route' ? (
-                    <Link key={link.name} href={link.href}
+                    <Link key={link.name} href={link.href === '/productos' ? shopHref : link.href}
                       onClick={() => setMobileMenuOpen(false)}
                       className="block px-4 py-3 rounded-lg hover:bg-[hsl(var(--h-surface2))] text-[hsl(var(--h-text))]">
                       {link.name}
