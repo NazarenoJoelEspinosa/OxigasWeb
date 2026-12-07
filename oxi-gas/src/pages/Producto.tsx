@@ -8,6 +8,7 @@ import { useCart } from '@/context/CartContext';
 import { loadProductByCode } from '@/lib/catalog';
 import type { Product } from '@/lib/models';
 import { formatProductName, normalizeQuantity } from '@/lib/format';
+import { hasIncompleteQuoteMeasurements, quoteFieldLines, requiresQuoteMeasurements } from '@/lib/product-quote';
 import { whatsappUrl } from '@/config/constants';
 
 export default function Producto() {
@@ -20,12 +21,28 @@ export default function Producto() {
   const [quantity, setQuantity] = useState('1');
   const [fields, setFields] = useState<Record<string, string>>({});
   const cart = useCart();
+  const savedFields = cart.items.find(item => item.code === code)?.fields;
+  const needsMeasurements = product ? requiresQuoteMeasurements(product) : false;
+  const missingMeasurements = product ? hasIncompleteQuoteMeasurements(product, fields) : false;
+  const quoteFields = { ...fields, cantidad: normalizeQuantity(quantity) };
+  const quoteUrl = product ? whatsappUrl([
+    `Hola OXI-GAS, quiero consultar por [${product.code}] ${formatProductName(product.name)}.`,
+    `Cantidad: ${quoteFields.cantidad}`,
+    ...quoteFieldLines(product, fields),
+    window.location.href,
+  ].join('\n')) : '';
+  const [showMeasurementError, setShowMeasurementError] = useState(false);
   useEffect(() => {
-    const controller = new AbortController(); setStatus('loading'); setProduct(null); setPhoto(0); setQuantity('1'); setFields({});
+    const controller = new AbortController(); setStatus('loading'); setProduct(null); setPhoto(0); setQuantity('1'); setFields({}); setShowMeasurementError(false);
     loadProductByCode(code, controller.signal).then(row => { if (!controller.signal.aborted) { setProduct(row); setStatus(row ? 'ready' : 'missing'); } })
       .catch(() => { if (!controller.signal.aborted) setStatus('error'); });
     return () => controller.abort();
   }, [code, attempt]);
+  useEffect(() => {
+    if (!savedFields) return;
+    setFields(savedFields);
+    setQuantity(normalizeQuantity(savedFields.cantidad));
+  }, [savedFields]);
   useEffect(() => {
     document.title = product ? `${formatProductName(product.name)} | OXI-GAS` : 'Producto | OXI-GAS';
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
@@ -54,10 +71,39 @@ export default function Producto() {
       </div>
       <div className="space-y-4"><p className="text-primary">{product.category}</p><h1 className="text-3xl font-bold">{formatProductName(product.name)}</h1><p>{product.brand}</p><p className="text-sm text-muted-foreground">Código: {product.code}</p><p className="whitespace-pre-line">{product.description}</p>
         <ProductOffer offer={product.shop_offer} />
-        {product.custom_fields.map(f => <label key={f.key} className="block text-sm">{f.label}<input className="block w-full rounded-lg border border-border bg-background p-2 mt-1" value={fields[f.key] ?? ''} placeholder={f.placeholder} onChange={e => setFields(current => ({ ...current, [f.key]: e.target.value }))} /></label>)}
-        <label className="block">Cantidad<input type="number" min="1" step="1" aria-label="Cantidad del producto" value={quantity} onChange={e => setQuantity(e.target.value)} onBlur={() => setQuantity(normalizeQuantity(quantity))} className="ml-3 w-24 border border-border rounded-lg p-2 bg-background" /></label>
-        <button className="block rounded-lg bg-primary text-white px-5 py-3" onClick={() => { cart.updateFields(product.code, { ...fields, cantidad: normalizeQuantity(quantity) }); cart.add(product.code, { ...fields, cantidad: normalizeQuantity(quantity) }); cart.setOpen(true); }}>{cart.has(product.code) ? 'Actualizar mi cotización' : 'Agregar a cotización'}</button>
-        <a href={whatsappUrl(`Hola OXI-GAS, quiero consultar por [${product.code}] ${formatProductName(product.name)}. Cantidad: ${normalizeQuantity(quantity)}. ${window.location.href}`)} target="_blank" rel="noopener noreferrer" className="inline-block text-primary underline">Consultar este producto por WhatsApp</a>
+        <form className="space-y-4" onSubmit={event => {
+          event.preventDefault();
+          if (missingMeasurements) {
+            setShowMeasurementError(true);
+            return;
+          }
+          cart.updateFields(product.code, quoteFields);
+          cart.add(product.code, quoteFields);
+          cart.setOpen(true);
+        }}>
+          {needsMeasurements && <p className="text-sm text-muted-foreground">Completá las medidas para cotizar la variante correcta.</p>}
+          {product.custom_fields.map(field => (
+            <label key={field.key} className="block text-sm">
+              {field.label}
+              <input
+                className="mt-1 block w-full rounded-lg border border-border bg-background p-2"
+                value={fields[field.key] ?? ''}
+                placeholder={field.placeholder}
+                aria-required={needsMeasurements || undefined}
+                aria-invalid={showMeasurementError && !fields[field.key]?.trim() ? true : undefined}
+                onChange={event => setFields(current => ({ ...current, [field.key]: event.target.value }))}
+              />
+            </label>
+          ))}
+          {showMeasurementError && missingMeasurements && <p role="alert" className="text-sm text-destructive">Completá todos los campos de la variante antes de continuar.</p>}
+          <label className="block">Cantidad<input type="number" min="1" step="1" aria-label="Cantidad del producto" value={quantity} onChange={e => setQuantity(e.target.value)} onBlur={() => setQuantity(normalizeQuantity(quantity))} className="ml-3 w-24 border border-border rounded-lg p-2 bg-background" /></label>
+          <button type="submit" className="block rounded-lg bg-primary text-white px-5 py-3">{cart.has(product.code) ? 'Actualizar mi cotización' : 'Agregar a cotización'}</button>
+          {missingMeasurements ? (
+            <button type="button" className="text-sm text-primary underline" onClick={() => setShowMeasurementError(true)}>Consultar este producto por WhatsApp</button>
+          ) : (
+            <a href={quoteUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-primary underline">Consultar este producto por WhatsApp</a>
+          )}
+        </form>
       </div>
     </div>}
   </div><Footer /><WhatsAppButton /></main>;

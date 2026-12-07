@@ -5,6 +5,7 @@ import { ZoomIn } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import type { Product } from '@/lib/models';
 import { normalizeQuantity, formatProductName } from '@/lib/format';
+import { requiresQuoteMeasurements } from '@/lib/product-quote';
 import { ProductOffer } from './ProductOffer';
 
 export function ProductCard({
@@ -19,6 +20,7 @@ export function ProductCard({
   cart: ReturnType<typeof useCart>;
 }) {
   const hasImage = product.images && product.images.length > 0;
+  const needsMeasurements = requiresQuoteMeasurements(product);
   const isInCart = cart.has(product.code);
   const [qty, setQty] = useState('1');
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
@@ -67,9 +69,11 @@ export function ProductCard({
         )}
       </div>
 
-      <Link href={`/producto/${encodeURIComponent(product.code)}`} className="mx-3 mb-3 text-xs text-primary underline">Ver ficha del producto</Link>
+      <Link href={`/producto/${encodeURIComponent(product.code)}`} className={needsMeasurements ? "mx-3 mb-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-primary/40 px-2 text-center text-sm font-semibold text-primary hover:bg-primary/10" : "mx-3 mb-3 text-xs text-primary underline"}>
+        {needsMeasurements ? 'Indicar medidas y cotizar' : 'Ver ficha del producto'}
+      </Link>
       <ProductOffer offer={product.shop_offer} />
-      <div className="px-3 pb-3 flex flex-col gap-2">
+      {!needsMeasurements && <div className="px-3 pb-3 flex flex-col gap-2">
         {!isInCart && (
           <>
             {product.custom_fields && product.custom_fields.length > 0 && product.custom_fields.map(f => (
@@ -113,7 +117,7 @@ export function ProductCard({
         >
           {isInCart ? '✓ En cotización' : '+ Agregar a cotización'}
         </button>
-      </div>
+      </div>}
     </motion.div>
   );
 }

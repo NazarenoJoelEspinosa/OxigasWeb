@@ -1,13 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 
 const product = { id: 'p1', code: 'A', name: 'TUBO PVC 42 mm', description: 'Descripción completa', brand: 'Bosch', category: 'Insumos', visible: true, images: [], custom_fields: [{ key: 'medida', label: 'Medida', placeholder: 'Ej: 42 mm' }] };
-async function setup(page: Page, admin = false) {
+async function setup(page: Page, admin = false, fixture = product) {
   if (admin) await page.addInitScript(() => localStorage.setItem('sb-fixture-auth-token', JSON.stringify({ access_token: 'fixture', refresh_token: 'fixture', expires_at: 4102444800, expires_in: 3600, token_type: 'bearer', user: { id: 'admin', aud: 'authenticated', role: 'authenticated' } })));
   await page.route('https://fixture.supabase.co/**', route => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/auth/v1/user')) return route.fulfill({ json: { id: 'admin', aud: 'authenticated', role: 'authenticated' } });
     if (url.pathname.endsWith('/admin_users')) return route.fulfill({ json: { user_id: 'admin', role: 'admin' } });
-    if (url.pathname.endsWith('/products')) return route.fulfill({ json: url.searchParams.get('code')?.startsWith('eq.') ? product : [product].slice(Number(url.searchParams.get('offset') || 0)) });
+    if (url.pathname.endsWith('/products')) return route.fulfill({ json: url.searchParams.get('code')?.startsWith('eq.') ? fixture : [fixture].slice(Number(url.searchParams.get('offset') || 0)) });
     return route.fulfill({ json: [] });
   });
 }
@@ -90,4 +90,28 @@ test('respaldo descarga datos e imágenes y aborta si no puede descargarlas', as
   broken = true;
   await page.getByRole('button', { name: 'Descargar respaldo ZIP', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'No se generó una copia incompleta' })).toBeVisible();
+});
+
+test('la cotización de torno pide medidas y las incluye en ambos enlaces de WhatsApp', async ({ page }) => {
+  await setup(page, false, {
+    ...product, code: 'HYG011', name: 'BIT CILÍNDRICO',
+    custom_fields: [
+      { key: 'diametro', label: 'Diámetro (mm)', placeholder: 'Ej. 2,50' },
+      { key: 'largo', label: 'Largo (mm)', placeholder: 'Ej. 100' },
+      { key: 'variante', label: 'Variante', placeholder: 'Ej. 18%' },
+    ],
+  });
+  await page.goto('./productos');
+  await page.getByRole('link', { name: 'Indicar medidas y cotizar' }).click();
+  await page.getByRole('button', { name: 'Agregar a cotización', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Completá todos los campos');
+  await page.getByLabel('Diámetro (mm)').fill('2,50');
+  await page.getByLabel('Largo (mm)').fill('100');
+  await page.getByLabel('Variante').fill('18%');
+  const direct = page.getByRole('link', { name: 'Consultar este producto por WhatsApp' });
+  await expect(direct).toHaveAttribute('href', /2%2C50/);
+  await page.getByRole('button', { name: 'Agregar a cotización', exact: true }).click();
+  const cart = page.getByRole('dialog', { name: 'Mi cotización' });
+  await expect(cart).toContainText('Largo (mm): 100');
+  await expect(cart.getByRole('link', { name: 'Enviar cotización por WhatsApp' })).toHaveAttribute('href', /Variante%3A%2018%25/);
 });

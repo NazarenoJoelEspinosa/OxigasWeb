@@ -1,5 +1,7 @@
 import { useState, useRef } from 'react';
 import { MessageCircle, Share2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Link } from 'wouter';
+import { quoteFieldLines, requiresQuoteMeasurements } from '@/lib/product-quote';
 import { productUrl } from '@/lib/shop-links';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { whatsappUrl } from '@/config/constants';
@@ -36,6 +38,7 @@ export function ProductModal({
     }
   };
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({ cantidad: '1' });
+  const needsMeasurements = requiresQuoteMeasurements(product);
   const hasCustomFields = product.custom_fields && product.custom_fields.length > 0;
 
   return (
@@ -91,48 +94,54 @@ export function ProductModal({
             </div>
           )}
 
-          {hasCustomFields && (
-            <div className="mb-4 space-y-3">
-              {product.custom_fields!.map((f) => (
-                <div key={f.key}>
-                  <label className="text-xs font-semibold text-[hsl(var(--text-soft))] mb-1 block">{f.label}</label>
-                  <input
-                    type="text"
-                    aria-label={f.label}
-                    placeholder={f.placeholder}
-                    value={fieldValues[f.key] ?? ''}
-                    onChange={(e) => setFieldValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                    className="w-full h-10 px-3 rounded-lg border border-[hsl(var(--surface-3))] bg-[hsl(var(--surface-0))] text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="mb-4">
-            <label className="text-xs font-semibold text-[hsl(var(--text-soft))] mb-1 block">Cantidad</label>
-            <input
-              type="number"
-              min="1"
-              aria-label="Cantidad"
-              value={fieldValues['cantidad']}
-              onChange={(e) => setFieldValues((prev) => ({ ...prev, cantidad: e.target.value }))}
-              onBlur={() => setFieldValues((prev) => ({ ...prev, cantidad: normalizeQuantity(prev['cantidad']) }))}
-              className="w-full h-10 px-3 rounded-lg border border-[hsl(var(--surface-3))] bg-[hsl(var(--surface-0))] text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-            />
-          </div>
-
-          <a
-            href={whatsappUrl(
-              `Hola OXI-GAS, quiero consultar por:\n*${formatProductName(product.name)}*\nCódigo: ${product.code}${product.brand ? `\nMarca: ${product.brand}` : ''}\nCantidad: ${normalizeQuantity(fieldValues['cantidad'])}${product.custom_fields.map(f => fieldValues[f.key]?.trim() ? `\n${f.label}: ${fieldValues[f.key].trim()}` : '').join('')}`,
+          {needsMeasurements ? (
+            <Link href={`/producto/${encodeURIComponent(product.code)}`} className="inline-flex items-center min-h-11 rounded-xl bg-primary px-5 font-semibold text-white">
+              Indicar medidas y cotizar
+            </Link>
+          ) : <>
+            {hasCustomFields && (
+              <div className="mb-4 space-y-3">
+                {product.custom_fields!.map((f) => (
+                  <div key={f.key}>
+                    <label className="text-xs font-semibold text-[hsl(var(--text-soft))] mb-1 block">{f.label}</label>
+                    <input
+                      type="text"
+                      aria-label={f.label}
+                      placeholder={f.placeholder}
+                      value={fieldValues[f.key] ?? ''}
+                      onChange={(e) => setFieldValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                      className="w-full h-10 px-3 rounded-lg border border-[hsl(var(--surface-3))] bg-[hsl(var(--surface-0))] text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    />
+                  </div>
+                ))}
+              </div>
             )}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full inline-flex items-center justify-center gap-2 bg-[#25d366] hover:bg-[#25d366]/90 text-white font-bold py-3.5 px-6 rounded-xl transition-colors shadow-lg shadow-[#25d366]/20"
-          >
-            <MessageCircle className="w-5 h-5" />
-            Consultar por WhatsApp
-          </a>
+
+            <div className="mb-4">
+              <label className="text-xs font-semibold text-[hsl(var(--text-soft))] mb-1 block">Cantidad</label>
+              <input
+                type="number"
+                min="1"
+                aria-label="Cantidad"
+                value={fieldValues['cantidad']}
+                onChange={(e) => setFieldValues((prev) => ({ ...prev, cantidad: e.target.value }))}
+                onBlur={() => setFieldValues((prev) => ({ ...prev, cantidad: normalizeQuantity(prev['cantidad']) }))}
+                className="w-full h-10 px-3 rounded-lg border border-[hsl(var(--surface-3))] bg-[hsl(var(--surface-0))] text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+
+            <a
+              href={whatsappUrl(
+                `Hola OXI-GAS, quiero consultar por:\n*${formatProductName(product.name)}*\nCódigo: ${product.code}${product.brand ? `\nMarca: ${product.brand}` : ''}\nCantidad: ${normalizeQuantity(fieldValues['cantidad'])}${quoteFieldLines(product, fieldValues).map(line => `\n${line}`).join('')}`,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full inline-flex items-center justify-center gap-2 bg-[#25d366] hover:bg-[#25d366]/90 text-white font-bold py-3.5 px-6 rounded-xl transition-colors shadow-lg shadow-[#25d366]/20"
+            >
+              <MessageCircle className="w-5 h-5" />
+              Consultar por WhatsApp
+            </a>
+          </>}
         </div>
       </DialogContent>
     </Dialog>

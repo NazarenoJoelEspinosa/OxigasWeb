@@ -5,15 +5,12 @@ import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { WhatsAppButton } from '@/components/layout/WhatsAppButton';
 import { Hero } from '@/components/sections/Hero';
-import { StatsBar } from '@/components/sections/StatsBar';
-import { CatalogPreview } from '@/components/sections/CatalogPreview';
 import { Services } from '@/components/sections/Services';
 import { CompressedGases } from '@/components/sections/CompressedGases';
 import { FeaturedMachines } from '@/components/sections/FeaturedMachines';
 import { FeaturedOffers } from '@/components/sections/FeaturedOffers';
 import { Brands } from '@/components/sections/Brands';
 import { Testimonios } from '@/components/sections/Testimonios';
-import { TechnicalConsulting } from '@/components/sections/TechnicalConsulting';
 import { Hours } from '@/components/sections/Hours';
 import { QuoteForm } from '@/components/features/QuoteForm';
 
@@ -43,14 +40,11 @@ export default function Home() {
       <Header />
       <Hero />
       <Services />
-      <StatsBar />
-      <FeaturedOffers />
-      <CatalogPreview />
       <CompressedGases />
+      <FeaturedOffers />
       <FeaturedMachines />
       <Brands />
       <Testimonios />
-      <TechnicalConsulting />
       <Hours />
       <QuoteForm />
       <Footer />

@@ -47,22 +47,23 @@ export function Hero() {
                 transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
                 className="h-2 w-2 rounded-full bg-primary"
               />
-              Ferretería Industrial Profesional
+              Ciudadela, Buenos Aires
             </motion.div>
               <div className="mb-4">
                 <OpenStatus />
               </div>
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-[hsl(var(--text-main))] tracking-tight mb-4 leading-[1.08]">
-              Gases Comprimidos y{' '}
-              <span className="text-primary">Herramientas</span> Industriales
+              Ferretería industrial y{' '}
+              <span className="text-primary">gases comprimidos</span>
             </h1>
 
             <p className="text-base sm:text-xl text-[hsl(var(--text-soft))] mb-5 font-medium max-w-2xl leading-relaxed">
               Oxígeno · Acetileno · Argón · CO₂ | Equipos profesionales para soldadura y construcción
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-3 mb-6">
+            <div className="flex flex-wrap gap-3 mb-6">
               <Link href="/productos" className="inline-flex justify-center items-center bg-primary hover:bg-primary/90 text-white font-bold text-base py-3 px-7 rounded-xl transition-colors">Ver productos</Link>
+              <a href="#gases" className="inline-flex justify-center items-center border border-primary/40 text-primary hover:bg-primary/10 font-semibold px-5 py-3 rounded-xl">Gases y garrafas</a>
               <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex justify-center items-center gap-2 bg-[#16863e] hover:bg-[#116e32] text-white font-semibold text-base py-3 px-7 rounded-xl transition-colors"><MessageCircle className="w-5 h-5" />Escribir por WhatsApp</a>
             </div>
 
