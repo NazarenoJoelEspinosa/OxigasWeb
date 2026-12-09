@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { useHistoryState, usePathname } from 'wouter/use-browser-location';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
@@ -9,6 +9,7 @@ import { ShareProduct } from '@/components/features/ShareProduct';
 import { productCodeFromPath, productUrl } from '@/lib/shop-links';
 import { storefrontPreviewImage } from '@/lib/shop-product-images';
 import { useCart } from '@/context/CartContext';
+import { cartItemKey } from '@/lib/cart-storage';
 import { loadProductByCode } from '@/lib/catalog';
 import type { Product } from '@/lib/models';
 import { formatPrecio, formatProductName, normalizeQuantity } from '@/lib/format';
@@ -17,7 +18,10 @@ import { whatsappUrl } from '@/config/constants';
 
 export default function Producto() {
   const code = productCodeFromPath(usePathname());
-  const savedReturn = useHistoryState()?.returnToShop;
+  const [location, navigate] = useLocation();
+  const historyState = useHistoryState();
+  const savedReturn = historyState?.returnToShop;
+  const editingKey = typeof historyState?.quoteItemKey === 'string' ? historyState.quoteItemKey : undefined;
   const fromShop = typeof savedReturn === 'string' && (savedReturn === '/productos' || savedReturn.startsWith('/productos?'));
   const returnToShop = fromShop ? savedReturn : '/productos';
   const [product, setProduct] = useState<Product | null>(null);
@@ -27,10 +31,13 @@ export default function Producto() {
   const [quantity, setQuantity] = useState('1');
   const [fields, setFields] = useState<Record<string, string>>({});
   const cart = useCart();
-  const savedFields = cart.items.find(item => item.code === code)?.fields;
+  const savedFields = product && cart.items.find(item => item.code === code && (
+    editingKey ? cartItemKey(item) === editingKey : product.custom_fields.length === 0
+  ))?.fields;
   const needsMeasurements = product ? requiresQuoteMeasurements(product) : false;
   const missingMeasurements = product ? hasIncompleteQuoteMeasurements(product, fields) : false;
   const quoteFields = { ...fields, cantidad: normalizeQuantity(quantity) };
+  const cartItem = { code, fields: quoteFields };
   const quoteUrl = product ? whatsappUrl([
     `Hola OXI-GAS, quiero consultar por [${product.code}] ${formatProductName(product.name)}.`,
     ...(product.brand ? [`Marca: ${product.brand}`] : []),
@@ -91,8 +98,8 @@ export default function Producto() {
             setShowMeasurementError(true);
             return;
           }
-          cart.updateFields(product.code, quoteFields);
-          cart.add(product.code, quoteFields);
+          cart.save(cartItem, editingKey);
+          if (editingKey) navigate(location, { replace: true, state: { returnToShop: savedReturn } });
           cart.setOpen(true);
         }}>
           {needsMeasurements && <p className="text-sm text-muted-foreground">Completá las medidas para cotizar la variante correcta.</p>}
@@ -111,7 +118,7 @@ export default function Producto() {
           ))}
           {showMeasurementError && missingMeasurements && <p role="alert" className="text-sm text-destructive">Completá todos los campos de la variante antes de continuar.</p>}
           <label className="block">Cantidad<input type="number" min="1" step="1" aria-label="Cantidad del producto" value={quantity} onChange={e => setQuantity(e.target.value)} onBlur={event => setQuantity(normalizeQuantity(event.currentTarget.value))} className="ml-3 w-24 border border-border rounded-lg p-2 bg-background" /></label>
-          <button type="submit" className="block rounded-lg bg-primary text-white px-5 py-3">{cart.has(product.code) ? 'Actualizar mi cotización' : 'Agregar a cotización'}</button>
+          <button type="submit" className="block rounded-lg bg-primary text-white px-5 py-3">{(editingKey || cart.has(cartItem)) ? 'Actualizar mi cotización' : 'Agregar a cotización'}</button>
           {missingMeasurements ? (
             <button type="button" className="text-sm text-primary underline" onClick={() => setShowMeasurementError(true)}>Consultar este producto por WhatsApp</button>
           ) : (

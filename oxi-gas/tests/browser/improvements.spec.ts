@@ -27,6 +27,50 @@ test('cotización permite borrar cantidad, corregirla y conservar campos al reca
   await expect(input).toHaveValue('3');
 });
 
+test('el mismo producto conserva varias medidas con cantidades independientes', async ({ page }) => {
+  await setup(page);
+  await page.goto('./producto/A');
+  const measure = page.getByLabel('Medida', { exact: true });
+  const quantity = page.getByLabel('Cantidad del producto');
+  const cart = page.getByRole('dialog', { name: 'Mi cotización' });
+
+  await measure.fill('3 mm');
+  await quantity.fill('2');
+  await page.getByRole('button', { name: 'Agregar a cotización', exact: true }).click();
+  await expect(cart).toContainText('Medida: 3 mm');
+  await page.keyboard.press('Escape');
+
+  await measure.fill('5 mm');
+  await quantity.fill('4');
+  await page.getByRole('button', { name: 'Agregar a cotización', exact: true }).click();
+  await expect(cart.getByRole('listitem')).toHaveCount(2);
+  await expect(cart).toContainText('Medida: 5 mm');
+  await page.reload();
+  await page.getByRole('button', { name: 'Ver mi cotización · 2 productos' }).click();
+  const three = cart.getByRole('listitem').filter({ hasText: 'Medida: 3 mm' });
+  const five = cart.getByRole('listitem').filter({ hasText: 'Medida: 5 mm' });
+  await expect(three.getByRole('spinbutton')).toHaveValue('2');
+  await expect(five.getByRole('spinbutton')).toHaveValue('4');
+  await five.getByRole('spinbutton').fill('6');
+  await five.getByRole('spinbutton').blur();
+  const send = cart.getByRole('link', { name: 'Enviar cotización por WhatsApp' });
+  await expect(send).toHaveAttribute('href', /Cantidad%3A%202%2C%20Medida%3A%203%20mm/);
+  await expect(send).toHaveAttribute('href', /Cantidad%3A%206%2C%20Medida%3A%205%20mm/);
+  await three.getByRole('button', { name: 'Quitar Tubo PVC 42 mm' }).click();
+  await expect(cart.getByRole('listitem')).toHaveCount(1);
+  await expect(five.getByRole('spinbutton')).toHaveValue('6');
+
+  await page.keyboard.press('Escape');
+  await page.goto('./productos');
+  await measure.fill('8 mm');
+  await page.getByRole('button', { name: '+ Agregar a cotización', exact: true }).click();
+  await measure.fill('5 mm');
+  await page.getByRole('button', { name: 'Actualizar esta variante', exact: true }).click();
+  await page.getByRole('button', { name: 'Ver mi cotización · 2 productos' }).click();
+  await expect(five.getByRole('spinbutton')).toHaveValue('1');
+  await expect(cart).toContainText('Medida: 8 mm');
+});
+
 test('ficha individual enlazada conserva nombre técnico y permite cotizar', async ({ page }) => {
   await setup(page);
   await page.goto('./productos');

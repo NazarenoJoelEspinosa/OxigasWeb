@@ -21,9 +21,11 @@ export function ProductCard({
 }) {
   const name = formatProductName(product.name);
   const needsMeasurements = requiresQuoteMeasurements(product);
-  const isInCart = cart.has(product.code);
   const [qty, setQty] = useState('1');
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
+  const hasCustomFields = product.custom_fields.length > 0;
+  const cartItem = { code: product.code, fields: { ...customValues, cantidad: normalizeQuantity(qty) } };
+  const isInCart = cart.has(cartItem);
 
   return (
     <motion.div
@@ -64,7 +66,7 @@ export function ProductCard({
       </Link>
       <ProductOffer offer={product.shop_offer} />
       {!needsMeasurements && <div className="px-3 pb-3 flex flex-col gap-2">
-        {!isInCart && (
+        {(hasCustomFields || !isInCart) && (
           <>
             {product.custom_fields && product.custom_fields.length > 0 && product.custom_fields.map(f => (
               <input
@@ -93,14 +95,14 @@ export function ProductCard({
         )}
         <button
           type="button"
-          onClick={() => cart.toggle(product.code, { ...customValues, cantidad: normalizeQuantity(qty) })}
+          onClick={() => hasCustomFields ? cart.save(cartItem) : cart.toggle(cartItem)}
           className={`w-full min-h-11 px-2 py-2 rounded-xl text-xs font-semibold transition-all duration-200 border ${
             isInCart
               ? 'bg-primary text-white border-primary'
               : 'bg-transparent text-[hsl(var(--text-main))] border-[hsl(var(--surface-3))] hover:border-primary hover:text-primary'
           }`}
         >
-          {isInCart ? '✓ En cotización' : '+ Agregar a cotización'}
+          {isInCart ? (hasCustomFields ? 'Actualizar esta variante' : '✓ En cotización') : '+ Agregar a cotización'}
         </button>
       </div>}
     </motion.div>
