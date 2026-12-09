@@ -14,6 +14,7 @@ import {
 import { WHATSAPP_URL } from '@/config/constants';
 import { supabase } from '@/lib/supabaseClient';
 import { productSchema, type Product } from '@/lib/models';
+import { cartItemKey } from '@/lib/cart-storage';
 import { readAllPages } from '@/lib/pagination';
 import type { CartItem, QuoteCart as QuoteCartType } from '@/hooks/useQuoteCart';
 
@@ -96,17 +97,17 @@ export function QuoteCart({ cart, open, onOpenChange }: QuoteCartProps) {
             <ul className="flex flex-col gap-3">
               {enrichedItems.map(({ product, cartItem }) => (
                 <CartItemRow
-                  key={product.code}
+                  key={cartItemKey(cartItem)}
                   product={product}
                   cartItem={cartItem}
-                  onQuantity={value => cart.updateFields(product.code, { cantidad: value })}
+                  onQuantity={value => cart.updateQuantity(cartItemKey(cartItem), value)}
                   onEdit={() => onOpenChange(false)}
-                  onRemove={() => cart.remove(product.code)}
+                  onRemove={() => cart.remove(cartItemKey(cartItem))}
                 />
               ))}
             </ul>
           )}
-          {!loading && !error && unavailable.map(item => <div key={item.code} className="mt-4 rounded-lg border border-border p-3"><p>El producto {item.code} ya no está disponible.</p><button className="text-primary underline" onClick={() => cart.remove(item.code)}>Quitar de la cotización</button></div>)}
+          {!loading && !error && unavailable.map(item => <div key={cartItemKey(item)} className="mt-4 rounded-lg border border-border p-3"><p>El producto {item.code} ya no está disponible.</p><button className="text-primary underline" onClick={() => cart.remove(cartItemKey(item))}>Quitar de la cotización</button></div>)}
         </div>
 
         {!loading && !error && enrichedItems.length > 0 && (
@@ -171,7 +172,7 @@ function CartItemRow({
           <input type="number" min="1" step="1" aria-label={`Cantidad de ${formatProductName(product.name)} en cotización`} value={cartItem.fields?.cantidad ?? '1'} onChange={event => onQuantity(event.target.value)} onBlur={event => onQuantity(normalizeQuantity(event.target.value))} className="w-20 rounded-lg border border-border bg-background px-2 py-1" />
         </label>
         {needsMeasurements && (
-          <Link href={`/producto/${encodeURIComponent(product.code)}`} onClick={onEdit} className="mt-2 inline-block text-sm text-primary underline">
+          <Link href={`/producto/${encodeURIComponent(product.code)}`} state={{ quoteItemKey: cartItemKey(cartItem) }} onClick={onEdit} className="mt-2 inline-block text-sm text-primary underline">
             Completar medidas
           </Link>
         )}

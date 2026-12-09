@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { STORAGE_KEY, parseCart, type CartItem, type CartItemFields } from '@/lib/cart-storage';
+import { STORAGE_KEY, parseCart, cartItemKey, type CartItem, type CartItemFields } from '@/lib/cart-storage';
 export type { CartItem, CartItemFields } from '@/lib/cart-storage';
 function readStorage(): readonly CartItem[] {
   try { return typeof window === 'undefined' ? [] : parseCart(window.localStorage.getItem(STORAGE_KEY)); }
@@ -20,15 +20,11 @@ export type QuoteCart = {
   readonly codes: readonly string[];
   readonly items: readonly CartItem[];
   readonly count: number;
-  has: (code: string) => boolean;
-  add: (code: string, fields?: CartItemFields) => void;
-  remove: (code: string) => void;
-  /**
-   * Si el producto ya está en el carrito, lo quita.
-   * Si no está, lo agrega con los `fields` provistos (si los hay).
-   */
-  toggle: (code: string, fields?: CartItemFields) => void;
-  updateFields: (code: string, fields: CartItemFields) => void;
+  has: (item: CartItem) => boolean;
+  save: (item: CartItem, previousKey?: string) => void;
+  remove: (key: string) => void;
+  toggle: (item: CartItem) => void;
+  updateQuantity: (key: string, quantity: string) => void;
   clear: () => void;
 };
 
@@ -48,32 +44,38 @@ export function useQuoteCart(): QuoteCart {
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  const codes = items.map((item) => item.code);
+  const codes = [...new Set(items.map(item => item.code))];
 
-  const has = useCallback((code: string) => items.some((item) => item.code === code), [items]);
+  const has = useCallback((item: CartItem) => {
+    const key = cartItemKey(item);
+    return items.some(current => cartItemKey(current) === key);
+  }, [items]);
 
-  const add = useCallback((code: string, fields?: CartItemFields) => {
-    setItems((current) =>
-      current.some((item) => item.code === code)
-        ? current
-        : [...current, { code, ...(fields ? { fields } : {}) }],
-    );
+  const save = useCallback((item: CartItem, previousKey?: string) => {
+    const key = cartItemKey(item);
+    setItems(current => {
+      const remaining = current.filter(row => cartItemKey(row) !== previousKey || previousKey === key);
+      return remaining.some(row => cartItemKey(row) === key)
+        ? remaining.map(row => cartItemKey(row) === key ? item : row)
+        : [...remaining, item];
+    });
   }, []);
 
-  const remove = useCallback((code: string) => {
-    setItems((current) => current.filter((item) => item.code !== code));
+  const remove = useCallback((key: string) => {
+    setItems(current => current.filter(item => cartItemKey(item) !== key));
   }, []);
 
-  const toggle = useCallback((code: string, fields?: CartItemFields) => {
-    setItems((current) =>
-      current.some((item) => item.code === code)
-        ? current.filter((item) => item.code !== code)
-        : [...current, { code, ...(fields ? { fields } : {}) }],
-    );
+  const toggle = useCallback((item: CartItem) => {
+    const key = cartItemKey(item);
+    setItems(current => current.some(row => cartItemKey(row) === key)
+      ? current.filter(row => cartItemKey(row) !== key)
+      : [...current, item]);
   }, []);
 
-  const updateFields = useCallback((code: string, fields: CartItemFields) => {
-    setItems(current => current.map(item => item.code === code ? { ...item, fields: { ...item.fields, ...fields } } : item));
+  const updateQuantity = useCallback((key: string, quantity: string) => {
+    setItems(current => current.map(item => cartItemKey(item) === key
+      ? { ...item, fields: { ...item.fields, cantidad: quantity } }
+      : item));
   }, []);
 
   const clear = useCallback(() => setItems([]), []);
@@ -83,10 +85,10 @@ export function useQuoteCart(): QuoteCart {
     items,
     count: items.length,
     has,
-    add,
+    save,
     remove,
     toggle,
     clear,
-    updateFields,
+    updateQuantity,
   };
 }
